@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, RefreshCw, LayoutDashboard } from 'lucide-react';
 
 // Admin-scoped error boundary. The public one lives in app/(site)/error.tsx and
 // no longer wraps this section, so without this an admin error would escalate
@@ -19,31 +18,19 @@ export default function AdminError({
   }, [error]);
 
   return (
-    <div className="flex min-h-[60vh] items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-brand-red">
-          <AlertTriangle size={28} />
-        </div>
-        <h1 className="text-lg font-extrabold text-slate-900">Something went wrong</h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500">
-          The admin console hit an unexpected error. Try again, or head back to the dashboard.
-        </p>
-        <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <button
-            onClick={() => reset()}
-            className="btn btn-primary inline-flex w-full items-center justify-center gap-2 sm:w-auto"
-          >
-            <RefreshCw size={16} />
-            Try Again
-          </button>
-          <Link
-            href="/admin"
-            className="btn btn-outline inline-flex w-full items-center justify-center gap-2 sm:w-auto"
-          >
-            <LayoutDashboard size={16} />
-            Dashboard
-          </Link>
-        </div>
+    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <h1 className="text-2xl font-extrabold tracking-tight">This page didn&rsquo;t load</h1>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-(--adm-muted)">
+        Something went wrong while loading it. Try again, and if it keeps happening, check that the
+        database is online.
+      </p>
+      <div className="mt-6 flex gap-2">
+        <Link href="/admin" className="adm-btn adm-btn-quiet">
+          Go to inventory
+        </Link>
+        <button type="button" onClick={() => reset()} className="adm-btn adm-btn-primary">
+          Try again
+        </button>
       </div>
     </div>
   );

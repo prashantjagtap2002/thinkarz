@@ -4,22 +4,11 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import {
-  Search,
-  X,
-  Pencil,
-  Trash2,
-  ExternalLink,
-  ShieldCheck,
-  Zap,
-  Fuel,
-  SlidersHorizontal,
-  Car as CarIcon,
-  AlertTriangle,
-  Star,
-} from 'lucide-react';
+import { Car as CarIcon, ExternalLink, Pencil, Search, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import type { Car } from '@/lib/cars';
-import { formatPrice } from '@/lib/cars';
+import { formatKms } from '@/lib/cars';
+import { rupees, rupeesExact } from '@/lib/adminFormat';
+import { Dialog, Notice, NumberPlate } from '@/components/admin/ui';
 
 type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'year-desc' | 'kms-asc';
 
@@ -38,6 +27,7 @@ export default function AdminCarTable({ cars: initialCars }: { cars: Car[] }) {
   const [deleteCar, setDeleteCar] = useState<Car | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
 
   // Re-sync when the server sends a fresh list (after router.refresh()).
   if (lastServerCars !== initialCars) {
@@ -101,7 +91,7 @@ export default function AdminCarTable({ cars: initialCars }: { cars: Car[] }) {
       setTogglingId(null);
 
       if (!res.ok) {
-        setError(data.error || 'Could not update the featured status.');
+        setError(data.error || 'The homepage star could not be changed. Please try again.');
         return;
       }
 
@@ -109,21 +99,21 @@ export default function AdminCarTable({ cars: initialCars }: { cars: Car[] }) {
       router.refresh();
     } catch {
       setTogglingId(null);
-      setError('Network error while updating the featured status.');
+      setError('The homepage star could not be changed. Please try again.');
     }
   }
 
   async function confirmDelete() {
     if (!deleteCar) return;
 
-    setError('');
+    setDeleteError('');
     setIsDeleting(true);
     try {
       const res = await fetch(`/api/admin/cars/${deleteCar.id}`, { method: 'DELETE' });
       setIsDeleting(false);
 
       if (!res.ok) {
-        setError('Failed to delete car from database.');
+        setDeleteError('The car could not be deleted. Please try again.');
         return;
       }
 
@@ -132,309 +122,193 @@ export default function AdminCarTable({ cars: initialCars }: { cars: Car[] }) {
       router.refresh();
     } catch {
       setIsDeleting(false);
-      setError('An unexpected error occurred while deleting.');
+      setDeleteError('The car could not be deleted. Check your connection and try again.');
     }
   }
 
-  function getFuelBadgeColor(fuel: string) {
-    switch (fuel) {
-      case 'EV':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'Petrol':
-        return 'bg-sky-50 text-sky-700 border-sky-200';
-      case 'Diesel':
-        return 'bg-amber-50 text-amber-700 border-amber-200';
-      case 'Hybrid':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
+  const isFiltered = Boolean(searchQuery.trim()) || selectedFuel !== 'All' || onlyCertified || onlyFeatured;
+
+  function clearFilters() {
+    setSearchQuery('');
+    setSelectedFuel('All');
+    setOnlyCertified(false);
+    setOnlyFeatured(false);
   }
+
+  function askToDelete(car: Car) {
+    setDeleteError('');
+    setDeleteCar(car);
+  }
+
+  const chip = (on: boolean) =>
+    `inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
+      on
+        ? 'border-(--adm-ink) bg-(--adm-ink) text-white'
+        : 'border-(--adm-line-strong) bg-white text-(--adm-text) hover:border-(--adm-muted)'
+    }`;
 
   return (
-    <div className="space-y-4">
-      {/* Search, Filter, and Sort Controls Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
-        {/* Search Bar */}
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+    <section aria-label="Cars" className="space-y-4">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+        <div className="relative xl:w-64 2xl:w-80">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-(--adm-muted)"
+            aria-hidden
+          />
           <input
             type="text"
-            placeholder="Search by make, model, variant, or plate number…"
+            aria-label="Search cars"
+            placeholder="Name, plate or city"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-9 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand-red focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-red"
+            className="adm-input"
+            style={{ paddingLeft: '2.5rem', paddingRight: '2.5rem' }}
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              aria-label="Clear search"
+              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-(--adm-muted) hover:text-(--adm-text)"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        {/* Filters & Sorting */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Fuel pills */}
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-1 text-xs font-semibold">
-            {fuelOptions.map((f) => (
-              <button
-                key={f}
-                onClick={() => setSelectedFuel(f)}
-                className={`rounded-lg px-2.5 py-1 transition ${
-                  selectedFuel === f
-                    ? 'bg-white text-slate-900 shadow-xs font-bold'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-
-          {/* Certified Only Toggle */}
-          <button
-            onClick={() => setOnlyCertified(!onlyCertified)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              onlyCertified
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Certified</span>
-          </button>
-
-          {/* Featured Only Toggle */}
-          <button
-            onClick={() => setOnlyFeatured(!onlyFeatured)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              onlyFeatured
-                ? 'border-amber-300 bg-amber-50 text-amber-800'
-                : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Star className={`h-3.5 w-3.5 ${onlyFeatured ? 'fill-current' : ''}`} />
-            <span>Featured</span>
-          </button>
-
-          {/* Sort Dropdown */}
-          <div className="relative inline-flex items-center">
-            <SlidersHorizontal className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="appearance-none rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-8 pr-7 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:border-brand-red focus:bg-white focus:outline-none"
+        <div className="scrollbar-hide -mx-4 flex items-center gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0">
+          {fuelOptions.map((fuel) => (
+            <button
+              key={fuel}
+              type="button"
+              aria-pressed={selectedFuel === fuel}
+              onClick={() => setSelectedFuel(fuel)}
+              className={chip(selectedFuel === fuel)}
             >
-              <option value="newest">Sort: Default</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="year-desc">Year: Newest First</option>
-              <option value="kms-asc">Lowest Mileage (KM)</option>
-            </select>
-          </div>
+              {fuel}
+              <span className="tabular-nums opacity-60">
+                {fuel === 'All' ? cars.length : cars.filter((c) => c.fuel === fuel).length}
+              </span>
+            </button>
+          ))}
+          <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-(--adm-line-strong)" />
+          <button
+            type="button"
+            aria-pressed={onlyCertified}
+            onClick={() => setOnlyCertified(!onlyCertified)}
+            className={chip(onlyCertified)}
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden />
+            Certified
+          </button>
+          <button
+            type="button"
+            aria-pressed={onlyFeatured}
+            onClick={() => setOnlyFeatured(!onlyFeatured)}
+            className={chip(onlyFeatured)}
+          >
+            <Star className="h-4 w-4" aria-hidden />
+            Starred
+          </button>
         </div>
+
+        <select
+          aria-label="Sort cars"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortOption)}
+          className="adm-input xl:ml-auto xl:w-44 2xl:w-52"
+        >
+          <option value="newest">Newest first</option>
+          <option value="price-desc">Price, high to low</option>
+          <option value="price-asc">Price, low to high</option>
+          <option value="year-desc">Model year, newest</option>
+          <option value="kms-asc">Fewest kilometres</option>
+        </select>
       </div>
 
-      {/* Error Banner if any */}
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-700 flex items-center justify-between">
-          <span>{error}</span>
-          <button onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      {error && <Notice tone="error" messages={[error]} onDismiss={() => setError('')} />}
 
-      {/* Vehicle Inventory Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        {filteredCars.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-              <CarIcon className="h-7 w-7" />
-            </div>
-            <h3 className="mt-4 text-base font-bold text-slate-900">No vehicles found</h3>
-            <p className="mt-1 text-sm text-slate-500 max-w-sm">
-              {searchQuery || selectedFuel !== 'All' || onlyCertified || onlyFeatured
-                ? 'No cars match your current search or filter criteria. Try resetting them.'
-                : 'No cars in inventory yet. Click "Add New Vehicle" to get started.'}
-            </p>
-            {(searchQuery || selectedFuel !== 'All' || onlyCertified || onlyFeatured) && (
-              <button
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedFuel('All');
-                  setOnlyCertified(false);
-                  setOnlyFeatured(false);
-                }}
-                className="mt-4 text-xs font-bold text-brand-red hover:underline"
-              >
-                Clear all filters
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
+      {filteredCars.length === 0 ? (
+        <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-16 text-center">
+          <CarIcon className="h-8 w-8 text-(--adm-muted)" aria-hidden />
+          <h2 className="mt-4 text-base font-bold">{isFiltered ? 'No cars match' : 'No cars yet'}</h2>
+          <p className="mt-1 max-w-sm text-sm text-(--adm-muted)">
+            {isFiltered
+              ? 'Try a different search, or clear the filters to see everything.'
+              : 'Add your first car and it will appear here and on the website.'}
+          </p>
+          {isFiltered ? (
+            <button type="button" onClick={clearFilters} className="adm-btn adm-btn-quiet mt-5">
+              Clear filters
+            </button>
+          ) : (
+            <Link href="/admin/cars/new" className="adm-btn adm-btn-primary mt-5">
+              Add a car
+            </Link>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Wide screens: table */}
+          <div className="hidden overflow-hidden rounded-2xl bg-white xl:block">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <thead className="border-b border-(--adm-line) text-xs text-(--adm-muted)">
                 <tr>
-                  <th className="px-5 py-3.5">Vehicle</th>
-                  <th className="px-4 py-3.5">Year & Usage</th>
-                  <th className="px-4 py-3.5">Price</th>
-                  <th className="px-4 py-3.5">Fuel & Transmission</th>
-                  <th className="px-4 py-3.5">Quality</th>
-                  <th className="px-4 py-3.5">Homepage</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="py-3 pl-5 pr-3 font-semibold">Car</th>
+                  <th className="px-3 py-3 2xl:px-4 whitespace-nowrap font-semibold">Year and use</th>
+                  <th className="px-3 py-3 2xl:px-4 font-semibold">Fuel</th>
+                  <th className="px-3 py-3 2xl:px-4 text-right font-semibold">Price</th>
+                  <th className="px-3 py-3 2xl:px-4 text-center font-semibold">Homepage</th>
+                  <th className="py-3 pl-1 pr-5">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-(--adm-line)">
                 {filteredCars.map((car) => (
-                  <tr key={car.id} className="transition-colors hover:bg-slate-50/60">
-                    {/* Vehicle Identity & Photo */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100">
-                          {car.image ? (
-                            <Image
-                              src={car.image}
-                              alt={`${car.make} ${car.model}`}
-                              fill
-                              sizes="80px"
-                              className="object-cover transition-transform duration-300 hover:scale-105"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-slate-400">
-                              <CarIcon className="h-5 w-5" />
-                            </div>
-                          )}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-900 hover:text-brand-red transition">
-                              {car.make} {car.model}
-                            </span>
-                            {car.regNumber && (
-                              <span className="font-mono text-[10px] font-semibold tracking-wider text-slate-500 bg-slate-100 border border-slate-200/70 px-1.5 py-0.5 rounded">
-                                {car.regNumber}
-                              </span>
-                            )}
+                  <tr key={car.id} className="group transition-colors hover:bg-[#f8f9fb]">
+                    <td className="py-3 pl-5 pr-3">
+                      <div className="flex items-center gap-4">
+                        <CarPhoto car={car} sizes="128px" className="h-[4.75rem] w-28 2xl:h-[5.25rem] 2xl:w-32 shrink-0 rounded-lg" />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/admin/cars/${car.id}/edit`}
+                            className="rounded text-[0.9375rem] font-bold hover:text-(--adm-red)"
+                          >
+                            {car.make} {car.model}
+                          </Link>
+                          <p className="mb-2 text-xs text-(--adm-muted)">{car.variant}</p>
+                          <div className="flex items-center gap-2.5">
+                            {car.regNumber && <NumberPlate number={car.regNumber} fuel={car.fuel} />}
+                            {car.certified && <Certified />}
                           </div>
-                          <p className="text-xs text-slate-500 truncate max-w-[200px] sm:max-w-xs">
-                            {car.variant}
-                          </p>
-                          <p className="text-[11px] text-slate-400">{car.city}</p>
                         </div>
                       </div>
                     </td>
-
-                    {/* Year & Mileage */}
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <div className="font-semibold text-slate-800">{car.year}</div>
-                      <div className="text-xs text-slate-500">
-                        {car.kms.toLocaleString('en-IN')} km
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {car.owners} {car.owners === 1 ? 'Owner' : 'Owners'}
-                      </div>
+                    <td className="whitespace-nowrap px-3 py-3 2xl:px-4 tabular-nums">
+                      <p className="font-semibold">{car.year}</p>
+                      <p className="text-xs text-(--adm-muted)">{formatKms(car.kms)}</p>
+                      <p className="text-xs text-(--adm-muted)">{ownersLabel(car.owners)}</p>
                     </td>
-
-                    {/* Price */}
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <div className="font-extrabold text-slate-900 text-base">
-                        {formatPrice(car.price)}
-                      </div>
-                      <div className="text-[11px] text-slate-400">Fixed & Verified</div>
+                    <td className="whitespace-nowrap px-3 py-3 2xl:px-4">
+                      <p className="font-semibold">{car.fuel === 'EV' ? 'Electric' : car.fuel}</p>
+                      <p className="text-xs text-(--adm-muted)">{car.transmission}</p>
                     </td>
-
-                    {/* Fuel & Transmission */}
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <div className="flex flex-col gap-1.5 items-start">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${getFuelBadgeColor(
-                            car.fuel
-                          )}`}
-                        >
-                          {car.fuel === 'EV' ? (
-                            <Zap className="h-3 w-3 text-emerald-600" />
-                          ) : (
-                            <Fuel className="h-3 w-3" />
-                          )}
-                          <span>{car.fuel}</span>
-                        </span>
-                        <span className="inline-block text-xs font-medium text-slate-600">
-                          {car.transmission}
-                        </span>
-                      </div>
+                    <td className="whitespace-nowrap px-3 py-3 2xl:px-4 text-right tabular-nums">
+                      <p className="text-base font-extrabold tracking-tight">{rupees(car.price)}</p>
+                      <p className="text-xs text-(--adm-muted)">{rupeesExact(car.price)}</p>
                     </td>
-
-                    {/* Quality & Certification */}
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      {car.certified ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                          <span>140-Pt Certified</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-500">
-                          Inspected
-                        </span>
-                      )}
+                    <td className="px-3 py-3 2xl:px-4 text-center">
+                      <StarButton car={car} busy={togglingId === car.id} onToggle={toggleFeatured} />
                     </td>
-
-                    {/* Featured on homepage */}
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <button
-                        onClick={() => toggleFeatured(car)}
-                        disabled={togglingId === car.id}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition disabled:opacity-50 ${
-                          car.featured
-                            ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                            : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
-                        }`}
-                        title={
-                          car.featured
-                            ? 'Remove from the homepage Featured Cars strip'
-                            : 'Show in the homepage Featured Cars strip'
-                        }
-                      >
-                        <Star className={`h-3.5 w-3.5 ${car.featured ? 'fill-current' : ''}`} />
-                        <span>{car.featured ? 'Featured' : 'Not featured'}</span>
-                      </button>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-5 py-4 whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* View Live */}
-                        <Link
-                          href={`/pre-owned-cars/${car.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                          title="View on live website"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                    <td className="py-3 pl-1 pr-5">
+                      <div className="flex items-center justify-end gap-1">
+                        <ViewLink car={car} />
+                        <DeleteButton car={car} onDelete={askToDelete} />
+                        <Link href={`/admin/cars/${car.id}/edit`} className="adm-btn adm-btn-quiet ml-1">
+                          <Pencil className="h-3.5 w-3.5" aria-hidden />
+                          Edit
                         </Link>
-
-                        {/* Edit Car */}
-                        <Link
-                          href={`/admin/cars/${car.id}/edit`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-600 transition hover:border-blue-200 hover:bg-blue-50"
-                          title="Edit vehicle details"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Link>
-
-                        {/* Delete Car */}
-                        <button
-                          onClick={() => setDeleteCar(car)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-rose-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                          title="Delete vehicle"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -442,67 +316,170 @@ export default function AdminCarTable({ cars: initialCars }: { cars: Car[] }) {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
 
-      {/* Confirmation Modal for Delete */}
-      {deleteCar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-scale-up">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-50">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Delete Vehicle</h3>
-                <p className="text-xs text-slate-500">This action cannot be undone</p>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 flex items-center gap-3">
-              <div className="relative h-12 w-16 overflow-hidden rounded-lg bg-slate-200 shrink-0">
-                {deleteCar.image && (
-                  <Image
-                    src={deleteCar.image}
-                    alt={deleteCar.model}
-                    fill
-                    className="object-cover"
+          {/* Phones and tablets: photo cards */}
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:hidden">
+            {filteredCars.map((car) => (
+              <li key={car.id} className="flex flex-col overflow-hidden rounded-2xl bg-white">
+                <Link href={`/admin/cars/${car.id}/edit`} className="relative block" tabIndex={-1} aria-hidden>
+                  <CarPhoto
+                    car={car}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="aspect-[16/10] w-full"
                   />
-                )}
-              </div>
-              <div className="truncate">
-                <p className="text-sm font-bold text-slate-900 truncate">
-                  {deleteCar.make} {deleteCar.model}
-                </p>
-                <p className="text-xs text-slate-500 truncate">{deleteCar.variant} ({deleteCar.year})</p>
-              </div>
-            </div>
+                </Link>
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/admin/cars/${car.id}/edit`} className="rounded text-base font-bold">
+                        {car.make} {car.model}
+                      </Link>
+                      <p className="truncate text-xs text-(--adm-muted)">{car.variant}</p>
+                    </div>
+                    <p className="shrink-0 text-base font-extrabold tracking-tight tabular-nums">{rupees(car.price)}</p>
+                  </div>
+                  <p className="mt-2 text-sm tabular-nums text-(--adm-muted)">
+                    {car.year}, {formatKms(car.kms)}, {car.fuel === 'EV' ? 'electric' : car.fuel.toLowerCase()},{' '}
+                    {car.transmission.toLowerCase()}
+                  </p>
+                  <div className="mb-3 mt-3 flex flex-wrap items-center gap-2.5">
+                    {car.regNumber && <NumberPlate number={car.regNumber} fuel={car.fuel} />}
+                    {car.certified && <Certified />}
+                  </div>
+                  <div className="mt-auto flex items-center gap-1 border-t border-(--adm-line) pt-3">
+                    <Link href={`/admin/cars/${car.id}/edit`} className="adm-btn adm-btn-quiet mr-auto">
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                      Edit
+                    </Link>
+                    <StarButton car={car} busy={togglingId === car.id} onToggle={toggleFeatured} />
+                    <ViewLink car={car} />
+                    <DeleteButton car={car} onDelete={askToDelete} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
 
-            <p className="mt-4 text-xs text-slate-500 leading-relaxed">
-              Are you sure you want to permanently remove this vehicle from the database and showroom listings?
+          {isFiltered && (
+            <p className="text-sm text-(--adm-muted)" role="status">
+              Showing {filteredCars.length} of {cars.length} cars.{' '}
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="cursor-pointer rounded font-semibold text-(--adm-text) underline underline-offset-2"
+              >
+                Clear filters
+              </button>
             </p>
+          )}
+        </>
+      )}
 
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDeleteCar(null)}
-                disabled={isDeleting}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                disabled={isDeleting}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 disabled:opacity-50 transition"
-              >
-                {isDeleting ? 'Deleting…' : 'Yes, Delete Vehicle'}
-              </button>
+      {deleteCar && (
+        <Dialog title="Delete this car?" busy={isDeleting} onClose={() => setDeleteCar(null)}>
+          <div className="mt-4 flex items-center gap-4">
+            <CarPhoto car={deleteCar} sizes="112px" className="h-[4.5rem] w-28 shrink-0 rounded-lg" />
+            <div className="min-w-0">
+              <p className="font-bold">
+                {deleteCar.make} {deleteCar.model}
+              </p>
+              <p className="mb-2 truncate text-xs text-(--adm-muted)">{deleteCar.variant}</p>
+              {deleteCar.regNumber && <NumberPlate number={deleteCar.regNumber} fuel={deleteCar.fuel} />}
             </div>
           </div>
-        </div>
+          <p className="mt-4 text-sm leading-relaxed text-(--adm-muted)">
+            It will be removed from the website and from this list. You can&rsquo;t undo this.
+          </p>
+          {deleteError && (
+            <div className="mt-4">
+              <Notice tone="error" messages={[deleteError]} />
+            </div>
+          )}
+          <div className="mt-6 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteCar(null)}
+              disabled={isDeleting}
+              className="adm-btn adm-btn-quiet"
+            >
+              Keep car
+            </button>
+            <button type="button" onClick={confirmDelete} disabled={isDeleting} className="adm-btn adm-btn-primary">
+              {isDeleting ? 'Deleting…' : 'Delete car'}
+            </button>
+          </div>
+        </Dialog>
       )}
-    </div>
+    </section>
+  );
+}
+
+function ownersLabel(owners: number) {
+  return `${owners} ${owners === 1 ? 'owner' : 'owners'}`;
+}
+
+function CarPhoto({ car, sizes, className }: { car: Car; sizes: string; className: string }) {
+  return (
+    <span className={`relative flex items-center justify-center overflow-hidden bg-(--adm-canvas) ${className}`}>
+      {car.image ? (
+        <Image src={car.image} alt="" fill sizes={sizes} className="object-cover" />
+      ) : (
+        <CarIcon className="h-6 w-6 text-(--adm-muted)" aria-hidden />
+      )}
+    </span>
+  );
+}
+
+function Certified() {
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0a6b34]">
+      <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+      Certified
+    </span>
+  );
+}
+
+function StarButton({ car, busy, onToggle }: { car: Car; busy: boolean; onToggle: (car: Car) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(car)}
+      disabled={busy}
+      aria-pressed={Boolean(car.featured)}
+      aria-label={`Star ${car.make} ${car.model} for the homepage`}
+      title={car.featured ? 'Starred: shows on the homepage' : 'Star to show on the homepage'}
+      className="adm-icon-btn"
+    >
+      <Star className={`h-5 w-5 ${car.featured ? 'fill-[#f5a300] text-[#f5a300]' : ''}`} />
+    </button>
+  );
+}
+
+function ViewLink({ car }: { car: Car }) {
+  return (
+    <Link
+      href={`/pre-owned-cars/${car.id}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`View ${car.make} ${car.model} on the website`}
+      title="View on the website"
+      className="adm-icon-btn"
+    >
+      <ExternalLink className="h-4 w-4" />
+    </Link>
+  );
+}
+
+function DeleteButton({ car, onDelete }: { car: Car; onDelete: (car: Car) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onDelete(car)}
+      aria-label={`Delete ${car.make} ${car.model}`}
+      title="Delete"
+      className="adm-icon-btn adm-icon-btn-danger"
+    >
+      <Trash2 className="h-4 w-4" />
+    </button>
   );
 }

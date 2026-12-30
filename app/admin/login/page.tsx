@@ -1,9 +1,11 @@
 'use client';
 
 import { FormEvent, Suspense, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { User, Lock, Eye, EyeOff, ShieldCheck, ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { Field, Notice, Wordmark } from '@/components/admin/ui';
 
 function LoginForm() {
   const router = useRouter();
@@ -29,85 +31,65 @@ function LoginForm() {
       setIsLoading(false);
 
       if (!res.ok) {
-        setError('Invalid username or password. Please try again.');
+        setError('That username and password don’t match. Please try again.');
         return;
       }
 
-      const next = searchParams.get('next') || '/admin';
-      router.push(next);
+      // Only follow in-console redirects, so a crafted ?next= link cannot send a
+      // freshly signed-in admin to another site.
+      const next = searchParams.get('next') ?? '';
+      router.push(/^\/admin(\/|$)/.test(next) ? next : '/admin');
       router.refresh();
     } catch {
       setIsLoading(false);
-      setError('Connection error. Please try again.');
+      setError('Could not reach the server. Check your connection and try again.');
     }
   }
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        {/* Return to website */}
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-red transition mb-6"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Return to Thinkarz Website</span>
-        </Link>
+    <div className="grid min-h-screen grid-rows-[13rem_1fr] sm:grid-rows-[18rem_1fr] lg:grid-cols-[1.35fr_1fr] lg:grid-rows-1">
+      <div className="relative">
+        <Image
+          src="/images/showroom.jpg"
+          alt="The Thinkarz showroom"
+          fill
+          priority
+          sizes="(min-width: 1024px) 58vw, 100vw"
+          className="object-cover object-[57%_42%]"
+        />
+      </div>
 
-        {/* Login Card */}
-        <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xl">
-          {/* Brand & Eyebrow */}
-          <div className="text-center">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-3">
-              <ShieldCheck className="h-3.5 w-3.5 text-brand-red" />
-              <span>Restricted Access</span>
-            </div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900">
-              THIN<span className="text-brand-red text-[1.18em]">K</span>ARZ Admin
-            </h1>
-            <p className="mt-1.5 text-xs text-slate-500">
-              Sign in to manage inventory, update vehicle listings, and sync photos.
-            </p>
-          </div>
+      <div className="flex flex-col bg-white px-6 py-8 sm:px-12 lg:px-16">
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
+          <Wordmark className="text-2xl!" />
+          <h1 className="mt-8 text-2xl font-extrabold tracking-tight">Sign in to manage your showroom</h1>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-            {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
-                {error}
-              </div>
-            )}
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {error && <Notice tone="error" messages={[error]} />}
 
-            <div>
-              <label htmlFor="username" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                Username
-              </label>
+            <Field id="username" label="Username">
+              <input
+                id="username"
+                type="text"
+                className="adm-input"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoFocus
+                required
+              />
+            </Field>
+
+            <Field id="password" label="Password">
               <div className="relative">
-                <User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="username"
-                  type="text"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand-red focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-red"
-                  placeholder="admin"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoFocus
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-10 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand-red focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-red"
-                  placeholder="••••••••••••"
+                  className="adm-input"
+                  style={{ paddingRight: '3rem' }}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -115,28 +97,26 @@ function LoginForm() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-(--adm-muted) hover:text-(--adm-text)"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-            </div>
+            </Field>
 
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-red py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-redDark disabled:opacity-60"
-            >
-              {isLoading ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>Verifying Credentials…</span>
-                </>
-              ) : (
-                <span>Sign in to Dashboard</span>
-              )}
+            <button type="submit" disabled={isLoading} className="adm-btn adm-btn-primary min-h-11! w-full">
+              {isLoading ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
+
+          <Link
+            href="/"
+            className="mt-8 inline-flex items-center gap-1.5 self-start rounded text-sm font-semibold text-(--adm-muted) hover:text-(--adm-text)"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Back to the website
+          </Link>
         </div>
       </div>
     </div>

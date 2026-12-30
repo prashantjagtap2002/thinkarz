@@ -1,28 +1,12 @@
 'use client';
 
 import { FormEvent, useState, useRef } from 'react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import {
-  UploadCloud,
-  CheckCircle2,
-  Trash2,
-  RefreshCw,
-  Car as CarIcon,
-  BadgeIndianRupee,
-  Gauge,
-  FileText,
-  ShieldCheck,
-  Plus,
-  X,
-  ExternalLink,
-  ChevronDown,
-  ChevronUp,
-  Star,
-  CalendarDays,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, ImagePlus, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import type { Car } from '@/lib/cars';
-import { formatPrice, formatPriceExact, validatePrice, MAX_CAR_PRICE, MIN_CAR_PRICE } from '@/lib/cars';
+import { formatKms, formatPrice, validatePrice, MAX_CAR_PRICE, MIN_CAR_PRICE } from '@/lib/cars';
+import { rupees, rupeesExact } from '@/lib/adminFormat';
+import { Field, Notice, Panel, Switch } from '@/components/admin/ui';
 
 type FormState = {
   make: string;
@@ -256,7 +240,7 @@ export default function CarForm({ car }: { car?: Car }) {
     });
   }
 
-  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+  function handleDrop(e: React.DragEvent<HTMLElement>) {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
@@ -335,7 +319,7 @@ export default function CarForm({ car }: { car?: Car }) {
       router.refresh();
     } catch {
       setIsSaving(false);
-      setErrors(['An unexpected error occurred while saving the vehicle.']);
+      setErrors(['The car could not be saved. Please try again.']);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
@@ -343,146 +327,36 @@ export default function CarForm({ car }: { car?: Car }) {
   const featureList = form.features.split('\n').map((f) => f.trim()).filter(Boolean);
   const priceError = form.price === '' ? null : validatePrice(Number(form.price));
 
+  const currentYear = new Date().getFullYear();
+
+  const saveButton = (
+    <button type="submit" disabled={isSaving || isUploading || isUploadingGallery} className="adm-btn adm-btn-primary flex-1">
+      {isSaving ? 'Saving…' : isEdit ? 'Save changes' : 'Add to showroom'}
+    </button>
+  );
+  const cancelButton = (
+    <button type="button" onClick={() => router.push('/admin')} className="adm-btn adm-btn-quiet">
+      Cancel
+    </button>
+  );
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl mx-auto">
-      {/* Errors Banner */}
-      {errors.length > 0 && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-5 shadow-xs">
-          <h4 className="text-sm font-bold text-rose-800">Please review the following errors:</h4>
-          <ul className="mt-2 list-inside list-disc text-xs font-medium text-rose-700 space-y-1">
-            {errors.map((err, i) => (
-              <li key={i}>{err}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+    <form onSubmit={handleSubmit} className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-4">
+        <Notice tone="error" messages={errors} onDismiss={() => setErrors([])} />
 
-      {/* SECTION 1: PHOTO & MEDIA UPLOAD */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2 text-slate-900 font-bold text-base">
-            <UploadCloud className="h-5 w-5 text-brand-red" />
-            <h2>Vehicle Photo & Media</h2>
-          </div>
-          <span className="text-xs text-slate-500 font-medium">JPG, PNG or WEBP &bull; up to 8MB</span>
-        </div>
-
-        {/* Hidden file input */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) handleImageUpload(file);
-          }}
-          className="hidden"
-        />
-
-        {form.image ? (
-          /* Uploaded Preview Card */
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-            <div className="relative aspect-16/9 w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-xs">
-              <Image
-                src={form.image}
-                alt="Car preview"
-                fill
-                sizes="(max-width: 768px) 100vw, 500px"
-                className="object-cover"
-              />
-              <div className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-emerald-900/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 backdrop-blur-md">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Photo uploaded</span>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${isUploading ? 'animate-spin' : ''}`} />
-                <span>{isUploading ? 'Uploading…' : 'Replace Photo'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => set('image', '')}
-                disabled={isUploading}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Remove</span>
-              </button>
-
-              <a
-                href={form.image}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-brand-red transition ml-auto"
-              >
-                <span>View Full Quality</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-          </div>
-        ) : (
-          /* Drag & Drop Zone */
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
+        <Panel title="Photos" aside="JPG, PNG or WEBP, up to 8 MB each">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleImageUpload(file);
+              e.target.value = '';
             }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
-              isDragging
-                ? 'border-brand-red bg-red-50/50 scale-[1.01]'
-                : 'border-slate-200 bg-slate-50/60 hover:border-brand-red hover:bg-slate-50'
-            }`}
-          >
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-xs text-slate-400 group-hover:text-brand-red">
-              <UploadCloud className={`h-7 w-7 ${isUploading ? 'animate-bounce text-brand-red' : ''}`} />
-            </div>
-
-            {isUploading ? (
-              <div className="mt-4">
-                <p className="text-sm font-bold text-brand-red animate-pulse">
-                  Uploading vehicle photo…
-                </p>
-                <p className="mt-1 text-xs text-slate-400">Optimizing and storing on global CDN</p>
-              </div>
-            ) : (
-              <div className="mt-4">
-                <p className="text-sm font-bold text-slate-800">
-                  Drag and drop vehicle photo here, or <span className="text-brand-red underline">browse</span>
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Supports JPG, PNG and WEBP files up to 8MB.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Advanced URL accordion */}
-        {/* Additional gallery photos ------------------------------------ */}
-        <div className="mt-5 border-t border-slate-100 pt-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Additional Photos</h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Shown in the gallery after the cover photo. Drag order with the arrows.
-              </p>
-            </div>
-            <span className="text-xs font-semibold text-slate-400">
-              {form.images.length} added
-            </span>
-          </div>
-
+            className="hidden"
+          />
           <input
             ref={galleryInputRef}
             type="file"
@@ -495,584 +369,582 @@ export default function CarForm({ car }: { car?: Car }) {
             className="hidden"
           />
 
-          {form.images.length > 0 && (
-            <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {form.images.map((src, i) => (
-                <div
-                  key={src + i}
-                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+          <div className="grid gap-6 md:grid-cols-[1.35fr_1fr]">
+            <div>
+              <h3 className="adm-label">Cover photo</h3>
+              {form.image ? (
+                <>
+                  <div className="aspect-[4/3] overflow-hidden rounded-xl bg-(--adm-canvas)">
+                    <Photo src={form.image} alt="Cover photo" />
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploading}
+                      className="adm-btn adm-btn-quiet"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${isUploading ? 'animate-spin' : ''}`} aria-hidden />
+                      {isUploading ? 'Uploading…' : 'Replace'}
+                    </button>
+                    <a
+                      href={form.image}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open full-size photo"
+                      title="Open full size"
+                      className="adm-icon-btn"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => set('image', '')}
+                      disabled={isUploading}
+                      aria-label="Remove cover photo"
+                      title="Remove"
+                      className="adm-icon-btn adm-icon-btn-danger"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                  className={`flex aspect-[4/3] w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 text-center transition-colors ${
+                    isDragging
+                      ? 'border-(--adm-red) bg-[#fdf1f1]'
+                      : 'border-(--adm-line-strong) bg-[#f8f9fb] hover:border-(--adm-muted)'
+                  }`}
                 >
-                  <Image
-                    src={src}
-                    alt={`Gallery photo ${i + 1}`}
-                    fill
-                    sizes="200px"
-                    className="object-cover"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-slate-900/70 px-1.5 py-1 backdrop-blur-sm">
-                    <div className="flex gap-0.5">
+                  <ImagePlus className="h-8 w-8 text-(--adm-muted)" aria-hidden />
+                  <span className="mt-3 text-sm font-semibold" aria-live="polite">
+                    {isUploading ? 'Uploading…' : 'Drop a photo here, or click to choose'}
+                  </span>
+                  <span className="mt-1 text-xs text-(--adm-muted)">This is the first photo buyers see</span>
+                </button>
+              )}
+            </div>
+
+            <div>
+              <h3 className="adm-label">
+                More photos
+                {form.images.length > 0 && (
+                  <span className="ml-1.5 font-normal text-(--adm-muted)">{form.images.length}</span>
+                )}
+              </h3>
+              <ul className="grid grid-cols-2 gap-3">
+                {form.images.map((src, i) => (
+                  <li key={src + i} className="overflow-hidden rounded-xl bg-(--adm-canvas)">
+                    <div className="aspect-[4/3]">
+                      <Photo src={src} alt={`Photo ${i + 2}`} />
+                    </div>
+                    <div className="flex items-center">
                       <button
                         type="button"
                         onClick={() => moveGalleryImage(i, -1)}
                         disabled={i === 0}
-                        aria-label={`Move photo ${i + 1} earlier`}
-                        className="rounded p-1 text-white/90 hover:bg-white/20 disabled:opacity-30"
+                        aria-label={`Move photo ${i + 2} earlier`}
+                        className="adm-icon-btn"
                       >
-                        <ChevronUp className="h-3.5 w-3.5 -rotate-90" />
+                        <ArrowLeft className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => moveGalleryImage(i, 1)}
                         disabled={i === form.images.length - 1}
-                        aria-label={`Move photo ${i + 1} later`}
-                        className="rounded p-1 text-white/90 hover:bg-white/20 disabled:opacity-30"
+                        aria-label={`Move photo ${i + 2} later`}
+                        className="adm-icon-btn"
                       >
-                        <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeGalleryImage(i)}
+                        aria-label={`Remove photo ${i + 2}`}
+                        className="adm-icon-btn adm-icon-btn-danger ml-auto"
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeGalleryImage(i)}
-                      aria-label={`Remove photo ${i + 1}`}
-                      className="rounded p-1 text-rose-200 hover:bg-rose-500/30"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                  </li>
+                ))}
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    disabled={isUploadingGallery}
+                    className="flex aspect-[4/3] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-(--adm-line-strong) bg-[#f8f9fb] text-sm font-semibold transition-colors hover:border-(--adm-muted)"
+                  >
+                    <Plus className="h-5 w-5 text-(--adm-muted)" aria-hidden />
+                    <span aria-live="polite">{isUploadingGallery ? 'Uploading…' : 'Add photos'}</span>
+                  </button>
+                </li>
+              </ul>
             </div>
-          )}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => galleryInputRef.current?.click()}
-            disabled={isUploadingGallery}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-60"
-          >
-            <UploadCloud className={`h-3.5 w-3.5 text-slate-500 ${isUploadingGallery ? 'animate-bounce' : ''}`} />
-            <span>{isUploadingGallery ? 'Uploading…' : 'Add Photos'}</span>
-          </button>
-        </div>
-
-        <div className="mt-3 border-t border-slate-100 pt-2">
-          <button
-            type="button"
-            onClick={() => setShowDirectUrl(!showDirectUrl)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600 transition"
-          >
-            <span>Advanced: Direct Image URL</span>
-            {showDirectUrl ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-          </button>
-
-          {showDirectUrl && (
-            <div className="mt-2">
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={() => setShowDirectUrl(!showDirectUrl)}
+              aria-expanded={showDirectUrl}
+              className="cursor-pointer rounded text-sm font-semibold text-(--adm-muted) underline underline-offset-2 hover:text-(--adm-text)"
+            >
+              {showDirectUrl ? 'Hide cover photo link' : 'Use a photo link instead'}
+            </button>
+            {showDirectUrl && (
               <input
-                className="field-input text-xs font-mono"
+                aria-label="Cover photo link"
+                className="adm-input mt-3"
                 value={form.image}
                 onChange={(e) => set('image', e.target.value)}
-                placeholder="https://example.com/cars/my-car.jpg"
+                placeholder="https://"
               />
-            </div>
-          )}
-        </div>
-      </section>
+            )}
+          </div>
+        </Panel>
 
-      {/* SECTION 2: VEHICLE IDENTITY & BASICS */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex items-center gap-2 text-slate-900 font-bold text-base mb-5">
-          <CarIcon className="h-5 w-5 text-brand-red" />
-          <h2>Vehicle Identity & Specifications</h2>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Make (Brand) *">
-            <input
-              className="field-input"
-              value={form.make}
-              onChange={(e) => set('make', e.target.value)}
-              placeholder="e.g. Kia, Hyundai, MG, Tata"
-              required
-            />
-          </Field>
-
-          <Field label="Model *">
-            <input
-              className="field-input"
-              value={form.model}
-              onChange={(e) => set('model', e.target.value)}
-              placeholder="e.g. Sonet, Venue, Comet EV"
-              required
-            />
-          </Field>
-
-          <Field label="Variant / Trim *">
-            <input
-              className="field-input"
-              value={form.variant}
-              onChange={(e) => set('variant', e.target.value)}
-              placeholder="e.g. GTX PLUS, SX(O)"
-              required
-            />
-          </Field>
-
-          <Field label="Year of Manufacture *">
-            <input
-              type="number"
-              className="field-input"
-              value={form.year}
-              onChange={(e) => set('year', e.target.value)}
-              min="2000"
-              max={new Date().getFullYear() + 1}
-              required
-            />
-          </Field>
-
-          <Field label="Body Type *">
-            <select
-              className="field-input"
-              value={form.bodyType}
-              onChange={(e) => set('bodyType', e.target.value)}
-              required
-            >
-              <option value="SUV">SUV</option>
-              <option value="Sedan">Sedan</option>
-              <option value="Hatchback">Hatchback</option>
-              <option value="MUV">MUV / MPV</option>
-              <option value="Coupe">Coupe</option>
-              <option value="Luxury">Luxury</option>
-            </select>
-          </Field>
-
-          <Field label="Color *">
-            <input
-              className="field-input"
-              value={form.color}
-              onChange={(e) => set('color', e.target.value)}
-              placeholder="e.g. Polar White, Gravity Grey"
-              required
-            />
-          </Field>
-
-          <Field label="Registration Number (Plate) *">
-            <input
-              className="field-input font-mono uppercase"
-              value={form.regNumber}
-              onChange={(e) => set('regNumber', e.target.value.toUpperCase())}
-              placeholder="MH02 GE 6125"
-              required
-            />
-          </Field>
-
-          <Field label="City *">
-            <input
-              className="field-input"
-              value={form.city}
-              onChange={(e) => set('city', e.target.value)}
-              placeholder="Mumbai"
-              required
-            />
-          </Field>
-        </div>
-      </section>
-
-      {/* SECTION 3: PRICING, USAGE & CERTIFICATION */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex items-center gap-2 text-slate-900 font-bold text-base mb-5">
-          <BadgeIndianRupee className="h-5 w-5 text-brand-red" />
-          <h2>Pricing, Usage & Certification</h2>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Price (₹ INR) *">
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
-                ₹
-              </span>
+        <Panel title="The car">
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field id="make" label="Make">
               <input
+                id="make"
+                className="adm-input"
+                value={form.make}
+                onChange={(e) => set('make', e.target.value)}
+                placeholder="Kia"
+                required
+              />
+            </Field>
+            <Field id="model" label="Model">
+              <input
+                id="model"
+                className="adm-input"
+                value={form.model}
+                onChange={(e) => set('model', e.target.value)}
+                placeholder="Sonet"
+                required
+              />
+            </Field>
+            <Field id="variant" label="Variant">
+              <input
+                id="variant"
+                className="adm-input"
+                value={form.variant}
+                onChange={(e) => set('variant', e.target.value)}
+                placeholder="GTX Plus"
+                required
+              />
+            </Field>
+            <Field id="regNumber" label="Registration number">
+              <input
+                id="regNumber"
+                className="adm-input font-semibold uppercase tracking-wide"
+                value={form.regNumber}
+                onChange={(e) => set('regNumber', e.target.value.toUpperCase())}
+                placeholder="MH02 GE 6125"
+                required
+              />
+            </Field>
+            <Field id="year" label="Year">
+              <input
+                id="year"
+                type="number"
+                className="adm-input"
+                value={form.year}
+                onChange={(e) => set('year', e.target.value)}
+                min="2000"
+                max={currentYear + 1}
+                required
+              />
+            </Field>
+            <Field id="bodyType" label="Body type">
+              <select
+                id="bodyType"
+                className="adm-input"
+                value={form.bodyType}
+                onChange={(e) => set('bodyType', e.target.value)}
+                required
+              >
+                <option value="SUV">SUV</option>
+                <option value="Sedan">Sedan</option>
+                <option value="Hatchback">Hatchback</option>
+                <option value="MUV">MUV / MPV</option>
+                <option value="Coupe">Coupe</option>
+                <option value="Luxury">Luxury</option>
+              </select>
+            </Field>
+            <Field id="color" label="Colour">
+              <input
+                id="color"
+                className="adm-input"
+                value={form.color}
+                onChange={(e) => set('color', e.target.value)}
+                placeholder="Polar White"
+                required
+              />
+            </Field>
+            <Field id="seats" label="Seats">
+              <input
+                id="seats"
+                type="number"
+                className="adm-input"
+                value={form.seats}
+                onChange={(e) => set('seats', e.target.value)}
+                min="2"
+                max="9"
+                required
+              />
+            </Field>
+            <Field id="city" label="City">
+              <input
+                id="city"
+                className="adm-input"
+                value={form.city}
+                onChange={(e) => set('city', e.target.value)}
+                placeholder="Mumbai"
+                required
+              />
+            </Field>
+          </div>
+        </Panel>
+
+        <Panel title="Price and history">
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field
+              id="price"
+              label="Price"
+              hint={
+                form.price === '' ? (
+                  'In rupees, without commas'
+                ) : priceError ? (
+                  <span className="font-semibold text-[#b4161b]">{priceError}</span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-(--adm-text)">{rupees(Number(form.price))}</span>,{' '}
+                    {rupeesExact(Number(form.price))}
+                  </>
+                )
+              }
+            >
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-(--adm-muted)">
+                  ₹
+                </span>
+                <input
+                  id="price"
+                  type="number"
+                  inputMode="numeric"
+                  className="adm-input"
+                  style={{ paddingLeft: '1.875rem' }}
+                  value={form.price}
+                  onChange={(e) => set('price', e.target.value)}
+                  placeholder="1375000"
+                  min={MIN_CAR_PRICE}
+                  max={MAX_CAR_PRICE}
+                  step="1"
+                  required
+                />
+              </div>
+            </Field>
+            <Field
+              id="kms"
+              label="Kilometres driven"
+              hint={form.kms && !isNaN(Number(form.kms)) ? formatKms(Number(form.kms)) : undefined}
+            >
+              <input
+                id="kms"
                 type="number"
                 inputMode="numeric"
-                className="field-input pl-7"
-                value={form.price}
-                onChange={(e) => set('price', e.target.value)}
-                placeholder="1375000"
-                min={MIN_CAR_PRICE}
-                max={MAX_CAR_PRICE}
+                className="adm-input"
+                value={form.kms}
+                onChange={(e) => set('kms', e.target.value)}
+                placeholder="14500"
+                min="0"
+                max="1000000"
                 step="1"
                 required
               />
-            </div>
-            {form.price !== '' &&
-              (priceError ? (
-                <span className="mt-1 block text-xs font-semibold text-rose-600">{priceError}</span>
-              ) : (
-                <span className="mt-1 block text-xs font-bold text-emerald-600">
-                  {formatPrice(Number(form.price))}
-                  <span className="ml-1.5 font-medium text-slate-400">
-                    ({formatPriceExact(Number(form.price))})
-                  </span>
-                </span>
-              ))}
-          </Field>
-
-          <Field label="Kilometers Driven *">
-            <input
-              type="number"
-              inputMode="numeric"
-              className="field-input"
-              value={form.kms}
-              onChange={(e) => set('kms', e.target.value)}
-              placeholder="14500"
-              min="0"
-              max="1000000"
-              step="1"
-              required
-            />
-            {form.kms && !isNaN(Number(form.kms)) && (
-              <span className="mt-1 block text-xs text-slate-400">
-                {Number(form.kms).toLocaleString('en-IN')} km
-              </span>
-            )}
-          </Field>
-
-          <Field label="Previous Owners *">
-            <select
-              className="field-input"
-              value={form.owners}
-              onChange={(e) => set('owners', e.target.value)}
-              required
-            >
-              <option value="1">1st Owner</option>
-              <option value="2">2nd Owner</option>
-              <option value="3">3rd Owner</option>
-              <option value="4">4th+ Owner</option>
-            </select>
-          </Field>
-
-          <Field label="Seller Type *">
-            <select
-              className="field-input"
-              value={form.sellerType}
-              onChange={(e) => set('sellerType', e.target.value)}
-              required
-            >
-              <option value="Dealer">Dealer (Thinkarz Verified)</option>
-              <option value="Individual">Individual Direct</option>
-            </select>
-          </Field>
-        </div>
-
-        {/* 140-Point Inspection Toggle Card */}
-        <div
-          onClick={() => set('certified', !form.certified)}
-          className={`mt-5 cursor-pointer rounded-2xl border p-4 flex items-center justify-between transition ${
-            form.certified
-              ? 'border-emerald-300 bg-emerald-50/70'
-              : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                form.certified ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'
-              }`}
-            >
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">THINKARZ 140-Point Quality Certified</p>
-              <p className="text-xs text-slate-500">
-                Marks vehicle as thoroughly inspected and eligible for Thinkarz buyer warranty.
-              </p>
-            </div>
-          </div>
-          <div
-            className={`h-6 w-11 rounded-full transition-colors flex items-center p-1 ${
-              form.certified ? 'bg-emerald-600' : 'bg-slate-300'
-            }`}
-          >
-            <div
-              className={`h-4 w-4 rounded-full bg-white transition-transform ${
-                form.certified ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </div>
-        </div>
-
-        {/* Featured on Homepage Toggle Card */}
-        <div
-          onClick={() => set('featured', !form.featured)}
-          className={`mt-3 cursor-pointer rounded-2xl border p-4 flex items-center justify-between transition ${
-            form.featured
-              ? 'border-amber-300 bg-amber-50/70'
-              : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                form.featured ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-500'
-              }`}
-            >
-              <Star className={`h-5 w-5 ${form.featured ? 'fill-current' : ''}`} />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">Show in Featured Cars on the homepage</p>
-              <p className="text-xs text-slate-500">
-                Featured vehicles appear in the &ldquo;Featured Cars&rdquo; strip on the homepage.
-                Up to 4 are shown, newest first.
-              </p>
-            </div>
-          </div>
-          <div
-            className={`h-6 w-11 rounded-full transition-colors flex items-center p-1 ${
-              form.featured ? 'bg-amber-500' : 'bg-slate-300'
-            }`}
-          >
-            <div
-              className={`h-4 w-4 rounded-full bg-white transition-transform ${
-                form.featured ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 4: ENGINE, PERFORMANCE & SPECS */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex items-center gap-2 text-slate-900 font-bold text-base mb-5">
-          <Gauge className="h-5 w-5 text-brand-red" />
-          <h2>Engine & Performance Specifications</h2>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Fuel Type *">
-            <select
-              className="field-input"
-              value={form.fuel}
-              onChange={(e) => set('fuel', e.target.value)}
-              required
-            >
-              <option value="Petrol">Petrol</option>
-              <option value="Diesel">Diesel</option>
-              <option value="EV">Electric (EV)</option>
-              <option value="Hybrid">Hybrid</option>
-              <option value="CNG">CNG</option>
-            </select>
-          </Field>
-
-          <Field label="Transmission *">
-            <select
-              className="field-input"
-              value={form.transmission}
-              onChange={(e) => set('transmission', e.target.value as Car['transmission'])}
-              required
-            >
-              <option value="Automatic">Automatic (DCT / CVT / Torque Converter)</option>
-              <option value="Manual">Manual</option>
-            </select>
-          </Field>
-
-          <Field label="Seating Capacity *">
-            <input
-              type="number"
-              className="field-input"
-              value={form.seats}
-              onChange={(e) => set('seats', e.target.value)}
-              min="2"
-              max="9"
-              required
-            />
-          </Field>
-
-          <Field label="Engine / Battery Capacity *">
-            <input
-              className="field-input"
-              value={form.engine}
-              onChange={(e) => set('engine', e.target.value)}
-              placeholder="e.g. 998 cc Turbo or 50.3 kWh battery"
-              required
-            />
-          </Field>
-
-          <Field label="Max Power *">
-            <div className="relative">
-              <input
-                type="number"
-                inputMode="decimal"
-                className="field-input pr-14"
-                value={form.power}
-                onChange={(e) => set('power', e.target.value)}
-                placeholder="118.36"
-                min="1"
-                max="2000"
-                step="0.01"
-                required
-              />
-              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-500">
-                bhp
-              </span>
-            </div>
-            <span className="mt-1 block text-xs text-slate-400">
-              Enter the number only — &ldquo;bhp&rdquo; is added automatically.
-            </span>
-          </Field>
-
-          <Field label="Mileage / Range *">
-            <div className="flex gap-2">
-              <input
-                type="number"
-                inputMode="decimal"
-                className="field-input"
-                value={form.mileageValue}
-                onChange={(e) => set('mileageValue', e.target.value)}
-                placeholder="18.4"
-                min="0"
-                max="2000"
-                step="0.1"
-                required
-              />
+            </Field>
+            <Field id="owners" label="Owners so far">
               <select
-                className="field-input w-32 shrink-0"
-                value={form.mileageUnit}
-                onChange={(e) => set('mileageUnit', e.target.value)}
-                aria-label="Mileage unit"
+                id="owners"
+                className="adm-input"
+                value={form.owners}
+                onChange={(e) => set('owners', e.target.value)}
+                required
               >
-                {MILEAGE_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
+                <option value="1">1st owner</option>
+                <option value="2">2nd owner</option>
+                <option value="3">3rd owner</option>
+                <option value="4">4th owner or more</option>
               </select>
-            </div>
-            <span className="mt-1 block text-xs text-slate-400">
-              {form.fuel === 'EV' ? 'Certified range per full charge.' : 'Number only — pick the unit alongside.'}
-            </span>
-          </Field>
-
-          <Field label="Insurance Valid Till *">
-            <div className="relative">
+            </Field>
+            <Field id="sellerType" label="Sold by">
+              <select
+                id="sellerType"
+                className="adm-input"
+                value={form.sellerType}
+                onChange={(e) => set('sellerType', e.target.value)}
+                required
+              >
+                <option value="Dealer">Dealer</option>
+                <option value="Individual">Individual</option>
+              </select>
+            </Field>
+            <Field
+              id="insuranceValidTill"
+              label="Insurance valid till"
+              hint={
+                form.insuranceValidTill
+                  ? `Shown on the website as ${fromMonthInput(form.insuranceValidTill)}`
+                  : 'Pick the month and year'
+              }
+            >
               <input
+                id="insuranceValidTill"
                 type="month"
-                className="field-input pr-10"
+                className="adm-input"
                 value={form.insuranceValidTill}
                 onChange={(e) => set('insuranceValidTill', e.target.value)}
-                min={`${new Date().getFullYear() - 1}-01`}
-                max={`${new Date().getFullYear() + 15}-12`}
+                min={`${currentYear - 1}-01`}
+                max={`${currentYear + 15}-12`}
                 required
               />
-              <CalendarDays className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            </div>
-            <span className="mt-1 block text-xs text-slate-400">
-              {form.insuranceValidTill
-                ? `Shown on the site as “${fromMonthInput(form.insuranceValidTill)}”`
-                : 'Pick the month and year from the calendar.'}
-            </span>
-          </Field>
-        </div>
-      </section>
-
-      {/* SECTION 5: DESCRIPTION & FEATURES */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex items-center gap-2 text-slate-900 font-bold text-base mb-5">
-          <FileText className="h-5 w-5 text-brand-red" />
-          <h2>Description & Key Features</h2>
-        </div>
-
-        <Field label="Vehicle Description & History">
-          <textarea
-            className="field-input min-h-[120px] leading-relaxed"
-            value={form.description}
-            onChange={(e) => set('description', e.target.value)}
-            placeholder="Highlight vehicle condition, service history, ownership experience, and warranty details…"
-          />
-        </Field>
-
-        {/* Feature Tags Editor */}
-        <div className="mt-5">
-          <span className="field-label">Key Features & Highlights</span>
-          <div className="flex gap-2 mb-3">
-            <input
-              type="text"
-              className="field-input"
-              value={newFeatureInput}
-              onChange={(e) => setNewFeatureInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addFeature();
-                }
-              }}
-              placeholder="Type feature (e.g. Panoramic Sunroof, 360 Camera) and press Enter…"
-            />
-            <button
-              type="button"
-              onClick={addFeature}
-              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add</span>
-            </button>
+            </Field>
           </div>
+        </Panel>
 
-          {featureList.length > 0 ? (
-            <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-              {featureList.map((f, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-2xs"
+        <Panel title="Engine and performance">
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field id="fuel" label="Fuel">
+              <select
+                id="fuel"
+                className="adm-input"
+                value={form.fuel}
+                onChange={(e) => set('fuel', e.target.value)}
+                required
+              >
+                <option value="Petrol">Petrol</option>
+                <option value="Diesel">Diesel</option>
+                <option value="EV">Electric (EV)</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="CNG">CNG</option>
+              </select>
+            </Field>
+            <Field id="transmission" label="Transmission">
+              <select
+                id="transmission"
+                className="adm-input"
+                value={form.transmission}
+                onChange={(e) => set('transmission', e.target.value as Car['transmission'])}
+                required
+              >
+                <option value="Automatic">Automatic</option>
+                <option value="Manual">Manual</option>
+              </select>
+            </Field>
+            <Field id="engine" label={form.fuel === 'EV' ? 'Battery' : 'Engine'}>
+              <input
+                id="engine"
+                className="adm-input"
+                value={form.engine}
+                onChange={(e) => set('engine', e.target.value)}
+                placeholder={form.fuel === 'EV' ? '50.3 kWh battery' : '998 cc Turbo'}
+                required
+              />
+            </Field>
+            <Field id="power" label="Max power">
+              <div className="relative">
+                <input
+                  id="power"
+                  type="number"
+                  inputMode="decimal"
+                  className="adm-input"
+                  style={{ paddingRight: '3.25rem' }}
+                  value={form.power}
+                  onChange={(e) => set('power', e.target.value)}
+                  placeholder="118.36"
+                  min="1"
+                  max="2000"
+                  step="0.01"
+                  required
+                />
+                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-(--adm-muted)">
+                  bhp
+                </span>
+              </div>
+            </Field>
+            <Field id="mileageValue" label={form.fuel === 'EV' ? 'Range on a full charge' : 'Mileage'}>
+              <div className="flex gap-2">
+                <input
+                  id="mileageValue"
+                  type="number"
+                  inputMode="decimal"
+                  className="adm-input min-w-0"
+                  value={form.mileageValue}
+                  onChange={(e) => set('mileageValue', e.target.value)}
+                  placeholder={form.fuel === 'EV' ? '461' : '18.4'}
+                  min="0"
+                  max="2000"
+                  step="0.1"
+                  required
+                />
+                <div className="w-28 shrink-0">
+                  <select
+                    className="adm-input"
+                    value={form.mileageUnit}
+                    onChange={(e) => set('mileageUnit', e.target.value)}
+                    aria-label="Mileage unit"
+                  >
+                    {MILEAGE_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </Field>
+          </div>
+        </Panel>
+
+        <Panel title="Description and features">
+          <Field id="description" label="Description (optional)">
+            <textarea
+              id="description"
+              className="adm-input min-h-32 leading-relaxed"
+              value={form.description}
+              onChange={(e) => set('description', e.target.value)}
+              placeholder="Condition, service history, warranty, anything a buyer would ask about"
+            />
+          </Field>
+
+          <Field id="newFeature" label="Features" className="mt-5">
+            <div className="flex gap-2">
+              <input
+                id="newFeature"
+                type="text"
+                className="adm-input"
+                value={newFeatureInput}
+                onChange={(e) => setNewFeatureInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addFeature();
+                  }
+                }}
+                placeholder="Panoramic sunroof"
+              />
+              <button type="button" onClick={addFeature} className="adm-btn adm-btn-ink min-h-11!">
+                Add
+              </button>
+            </div>
+          </Field>
+          {featureList.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {featureList.map((feature, i) => (
+                <li
+                  key={feature + i}
+                  className="inline-flex items-center rounded-full bg-(--adm-canvas) py-0.5 pl-3 pr-1 text-sm"
                 >
-                  <span>{f}</span>
+                  {feature}
                   <button
                     type="button"
-                    onClick={() => removeFeature(idx)}
-                    className="text-slate-400 hover:text-rose-500 transition"
+                    onClick={() => removeFeature(i)}
+                    aria-label={`Remove ${feature}`}
+                    className="ml-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-(--adm-muted) transition-colors hover:bg-white hover:text-[#b4161b]"
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
-                </span>
+                </li>
               ))}
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400">No features added yet.</p>
+            </ul>
           )}
+        </Panel>
+      </div>
+
+      <aside className="space-y-4 xl:sticky xl:top-8">
+        <div className="hidden xl:block">
+          <h2 className="mb-3 text-sm font-semibold text-(--adm-muted)">What buyers will see</h2>
+          <BuyerPreview form={form} />
         </div>
-      </section>
+        <div className="divide-y divide-(--adm-line) rounded-2xl bg-white px-5 py-2">
+          <Switch
+            checked={form.certified}
+            onChange={(next) => set('certified', next)}
+            label="140-point certified"
+            description="Adds the Certified badge to the listing."
+          />
+          <Switch
+            checked={form.featured}
+            onChange={(next) => set('featured', next)}
+            label="Star for the homepage"
+            description="The newest 4 starred cars show on the homepage."
+          />
+        </div>
+        <div className="hidden gap-2 xl:flex">
+          {cancelButton}
+          {saveButton}
+        </div>
+      </aside>
 
-      {/* STICKY ACTIONS BAR */}
-      <div className="sticky bottom-4 z-20 flex items-center justify-between rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-xl backdrop-blur-md">
-        <button
-          type="button"
-          onClick={() => router.push('/admin')}
-          className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-        >
-          Cancel
-        </button>
-
-        <button
-          type="submit"
-          disabled={isSaving || isUploading}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-red px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-redDark disabled:opacity-50"
-        >
-          {isSaving ? (
-            <>
-              <RefreshCw className="h-4 w-4 animate-spin" />
-              <span>Saving Vehicle…</span>
-            </>
-          ) : (
-            <span>{isEdit ? 'Save Changes' : 'Add Vehicle to Showroom'}</span>
-          )}
-        </button>
+      <div className="sticky bottom-0 z-20 -mx-4 flex gap-2 border-t border-(--adm-line) bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 xl:hidden">
+        {cancelButton}
+        {saveButton}
       </div>
     </form>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/** Plain <img>: a pasted link can be any host, which next/image would reject. */
+function Photo({ src, alt }: { src: string; alt: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={alt} className="h-full w-full object-cover" />;
+}
+
+/** Mirrors components/CarCard.tsx, but tolerates a half-filled form. */
+function BuyerPreview({ form }: { form: FormState }) {
+  const name = [form.make, form.model].filter(Boolean).join(' - ');
+  const details = [
+    form.year,
+    form.fuel,
+    form.kms ? formatKms(Number(form.kms)) : '',
+    form.color,
+  ].filter(Boolean);
+
   return (
-    <div className="flex flex-col">
-      <label className="field-label">{label}</label>
-      {children}
+    <div className="overflow-hidden rounded-xl border border-(--adm-line) bg-white text-center">
+      <div className="relative aspect-[4/3] bg-[#e6e8ed]">
+        {form.image ? (
+          <Photo src={form.image} alt="" />
+        ) : (
+          <span className="flex h-full items-center justify-center text-sm text-(--adm-muted)">No photo yet</span>
+        )}
+        {form.certified && (
+          <span className="absolute left-3 top-3 rounded-full bg-(--adm-red) px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+            Certified
+          </span>
+        )}
+      </div>
+      <div className="p-4">
+        <p className="truncate text-sm font-bold uppercase">{name || 'Make - Model'}</p>
+        <p className="mt-1 truncate text-xs font-semibold text-(--adm-muted)">{form.variant || 'Variant'}</p>
+        <p className="mt-1 text-xs text-(--adm-muted)">{details.join(' · ')}</p>
+        <p className="mt-3 border-t border-(--adm-line) pt-3 text-lg font-extrabold">
+          {form.price ? formatPrice(Number(form.price)) : 'Price'}
+        </p>
+      </div>
     </div>
   );
 }

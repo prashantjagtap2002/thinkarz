@@ -2,24 +2,9 @@
 
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Database,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Mail,
-  Plus,
-  Power,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-  UserPlus,
-  Users as UsersIcon,
-  X,
-} from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Plus, Power, Trash2 } from 'lucide-react';
 import type { AdminUser } from '@/lib/adminUsers';
+import { Dialog, Field, Notice, Panel } from '@/components/admin/ui';
 
 type Role = 'admin' | 'editor';
 
@@ -63,7 +48,7 @@ function generatePassword(): string {
 }
 
 function formatDate(value: string | null): string {
-  if (!value) return '—';
+  if (!value) return 'Never';
   return new Date(value).toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -95,6 +80,7 @@ export default function AdminUsersManager({
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [isResetting, setIsResetting] = useState(false);
+  const [resetErrors, setResetErrors] = useState<string[]>([]);
 
   function set<K extends keyof NewUserForm>(key: K, value: NewUserForm[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -202,7 +188,7 @@ export default function AdminUsersManager({
 
   async function confirmReset() {
     if (!resetTarget) return;
-    setErrors([]);
+    setResetErrors([]);
 
     setIsResetting(true);
     try {
@@ -215,7 +201,7 @@ export default function AdminUsersManager({
       setIsResetting(false);
 
       if (!res.ok) {
-        setErrors(data.errors || [data.error || 'Could not reset the password.']);
+        setResetErrors(data.errors || [data.error || 'Could not reset the password.']);
         return;
       }
 
@@ -224,7 +210,7 @@ export default function AdminUsersManager({
       setResetPassword('');
     } catch {
       setIsResetting(false);
-      setErrors(['Network error while resetting the password.']);
+      setResetErrors(['Network error while resetting the password.']);
     }
   }
 
@@ -256,463 +242,324 @@ export default function AdminUsersManager({
 
   if (setupRequired) {
     return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-            <Database className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">One-time database setup needed</h3>
-            <p className="mt-1 text-sm text-slate-600">
-              The <code className="rounded bg-white px-1 py-0.5 text-xs">admin_users</code> table
-              has not been created yet. Open the Supabase dashboard, go to{' '}
-              <strong>SQL Editor &rsaquo; New Query</strong>, paste the contents of{' '}
-              <code className="rounded bg-white px-1 py-0.5 text-xs">
-                supabase/add_featured_and_admin_users.sql
-              </code>{' '}
-              and run it. Then reload this page.
-            </p>
-            <p className="mt-2 text-xs text-slate-500">
-              Until then you can still sign in with the root administrator credentials from your
-              environment configuration.
-            </p>
-          </div>
+      <Panel title="One setup step first">
+        <div className="max-w-2xl space-y-3 text-sm leading-relaxed text-(--adm-muted)">
+          <p>
+            The database doesn&rsquo;t have a place to store users yet. In Supabase, open{' '}
+            <strong className="text-(--adm-text)">SQL Editor</strong>, start a new query, paste in the contents of{' '}
+            <code className="rounded bg-(--adm-canvas) px-1.5 py-0.5 text-xs text-(--adm-text)">
+              supabase/add_featured_and_admin_users.sql
+            </code>{' '}
+            and run it. Then reload this page.
+          </p>
+          <p>Until then, only the main administrator login works.</p>
         </div>
-      </div>
+      </Panel>
     );
   }
 
+  function closeAddForm() {
+    setForm(EMPTY_FORM);
+    setShowAddForm(false);
+    setErrors([]);
+  }
+
+  function startReset(user: AdminUser) {
+    setResetErrors([]);
+    setResetPassword('');
+    setResetTarget(user);
+  }
+
   return (
-    <div className="space-y-5">
-      {/* Feedback banners */}
-      {errors.length > 0 && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-5 shadow-xs">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h4 className="text-sm font-bold text-rose-800">Please review the following:</h4>
-              <ul className="mt-2 list-inside list-disc space-y-1 text-xs font-medium text-rose-700">
-                {errors.map((err, i) => (
-                  <li key={i}>{err}</li>
-                ))}
-              </ul>
-            </div>
-            <button onClick={() => setErrors([])} className="text-rose-500 hover:text-rose-700">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+    <div className="space-y-4">
+      <Notice tone="error" messages={errors} onDismiss={() => setErrors([])} />
+      <Notice tone="success" messages={notice ? [notice] : []} onDismiss={() => setNotice('')} />
 
-      {notice && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-sm font-medium text-emerald-800">
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            {notice}
-          </span>
-          <button onClick={() => setNotice('')} className="text-emerald-600 hover:text-emerald-800">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Add user panel */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
-          <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <UserPlus className="h-5 w-5 text-brand-red" />
-            <h2>Add a new user</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setShowAddForm((prev) => !prev);
-              setErrors([]);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-              showAddForm
-                ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                : 'bg-brand-red text-white shadow-sm hover:bg-brand-redDark'
-            }`}
-          >
-            {showAddForm ? (
-              <>
-                <X className="h-3.5 w-3.5" />
-                <span>Cancel</span>
-              </>
-            ) : (
-              <>
-                <Plus className="h-3.5 w-3.5" />
-                <span>New User</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {showAddForm && (
-          <form onSubmit={handleCreate} className="space-y-4 p-5">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="flex flex-col">
-                <label className="field-label">Full Name *</label>
+      {showAddForm ? (
+        <Panel title="New user">
+          <form onSubmit={handleCreate}>
+            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <Field id="user-name" label="Full name">
                 <input
-                  className="field-input"
+                  id="user-name"
+                  className="adm-input"
                   value={form.name}
                   onChange={(e) => set('name', e.target.value)}
-                  placeholder="e.g. Rahul Sharma"
+                  autoComplete="off"
                   required
                 />
-              </div>
-
-              <div className="flex flex-col">
-                <label className="field-label">Username *</label>
+              </Field>
+              <Field id="user-username" label="Username" hint="Letters, numbers, dots, hyphens and underscores">
                 <input
-                  className="field-input lowercase"
+                  id="user-username"
+                  className="adm-input lowercase"
                   value={form.username}
                   onChange={(e) => set('username', e.target.value.replace(/\s/g, '').toLowerCase())}
-                  placeholder="e.g. rahul.sharma"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
                 />
-                <span className="mt-1 text-xs text-slate-400">Used to sign in. Letters, numbers, . _ - only.</span>
-              </div>
-
-              <div className="flex flex-col">
-                <label className="field-label">Email (optional)</label>
+              </Field>
+              <Field id="user-email" label="Email (optional)">
                 <input
+                  id="user-email"
                   type="email"
-                  className="field-input"
+                  className="adm-input"
                   value={form.email}
                   onChange={(e) => set('email', e.target.value)}
-                  placeholder="rahul@thinkarz.com"
+                  autoComplete="off"
                 />
-              </div>
-
-              <div className="flex flex-col">
-                <label className="field-label">Password *</label>
+              </Field>
+              <Field
+                id="user-password"
+                label="Password"
+                hint={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const generated = generatePassword();
+                      setForm((prev) => ({ ...prev, password: generated, confirmPassword: generated }));
+                      setShowPassword(true);
+                    }}
+                    className="cursor-pointer rounded font-semibold text-(--adm-text) underline underline-offset-2"
+                  >
+                    Generate a strong password
+                  </button>
+                }
+              >
                 <div className="relative">
                   <input
+                    id="user-password"
                     type={showPassword ? 'text' : 'password'}
-                    className="field-input pr-10"
+                    className="adm-input"
+                    style={{ paddingRight: '3rem' }}
                     value={form.password}
                     onChange={(e) => set('password', e.target.value)}
-                    placeholder="Minimum 8 characters"
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
-                    title={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-(--adm-muted) hover:text-(--adm-text)"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const generated = generatePassword();
-                    setForm((prev) => ({
-                      ...prev,
-                      password: generated,
-                      confirmPassword: generated,
-                    }));
-                    setShowPassword(true);
-                  }}
-                  className="mt-1 self-start text-xs font-semibold text-brand-red hover:underline"
-                >
-                  Generate a strong password
-                </button>
-              </div>
-
-              <div className="flex flex-col">
-                <label className="field-label">Confirm Password *</label>
+              </Field>
+              <Field id="user-confirm" label="Confirm password">
                 <input
+                  id="user-confirm"
                   type={showPassword ? 'text' : 'password'}
-                  className="field-input"
+                  className="adm-input"
                   value={form.confirmPassword}
                   onChange={(e) => set('confirmPassword', e.target.value)}
-                  placeholder="Re-enter the password"
+                  autoComplete="new-password"
                   required
                 />
-              </div>
-
-              <div className="flex flex-col">
-                <label className="field-label">Role *</label>
+              </Field>
+              <Field
+                id="user-role"
+                label="Role"
+                hint={form.role === 'admin' ? 'Can manage cars and users' : 'Can manage cars only'}
+              >
                 <select
-                  className="field-input"
+                  id="user-role"
+                  className="adm-input"
                   value={form.role}
                   onChange={(e) => set('role', e.target.value as Role)}
                 >
-                  <option value="editor">Editor — manage vehicles only</option>
-                  <option value="admin">Administrator — full access incl. users</option>
+                  <option value="editor">Editor</option>
+                  <option value="admin">Administrator</option>
                 </select>
-              </div>
+              </Field>
             </div>
-
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setForm(EMPTY_FORM);
-                  setShowAddForm(false);
-                  setErrors([]);
-                }}
-                className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={closeAddForm} className="adm-btn adm-btn-quiet">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="inline-flex items-center gap-2 rounded-xl bg-brand-red px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-redDark disabled:opacity-50"
-              >
-                {isSaving ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    <span>Creating…</span>
-                  </>
-                ) : (
-                  <span>Create User</span>
-                )}
+              <button type="submit" disabled={isSaving} className="adm-btn adm-btn-primary">
+                {isSaving ? 'Creating…' : 'Create user'}
               </button>
             </div>
           </form>
-        )}
-      </section>
-
-      {/* Users table */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <div className="flex items-center gap-2 border-b border-slate-100 p-5 text-base font-bold text-slate-900">
-          <UsersIcon className="h-5 w-5 text-brand-red" />
-          <h2>Existing users</h2>
-          <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
-            {users.length}
-          </span>
-        </div>
-
-        {users.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-              <UsersIcon className="h-7 w-7" />
-            </div>
-            <h3 className="mt-4 text-base font-bold text-slate-900">No additional users yet</h3>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
-              You are signed in as the root administrator. Create a user above to give a colleague
-              their own login.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-5 py-3.5">User</th>
-                  <th className="px-4 py-3.5">Role</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5">Last Sign-in</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((user) => {
-                  const isSelf = user.username === currentUsername;
-                  return (
-                    <tr key={user.id} className="transition-colors hover:bg-slate-50/60">
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-navy text-xs font-bold uppercase text-white">
-                            {(user.name || user.username).slice(0, 2)}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900">{user.name || user.username}</span>
-                              {isSelf && (
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                  You
-                                </span>
-                              )}
-                            </div>
-                            <p className="font-mono text-xs text-slate-500">@{user.username}</p>
-                            {user.email && (
-                              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
-                                <Mail className="h-3 w-3" />
-                                {user.email}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4">
-                        <select
-                          value={user.role}
-                          disabled={isSelf}
-                          onChange={(e) => changeRole(user, e.target.value as Role)}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition focus:border-brand-red focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
-                          title={isSelf ? 'You cannot change your own role' : 'Change role'}
-                        >
-                          <option value="editor">Editor</option>
-                          <option value="admin">Administrator</option>
-                        </select>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4">
-                        {user.active ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            Active
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-500">
-                            Suspended
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4">
-                        <div className="text-xs font-medium text-slate-700">
-                          {formatDate(user.lastLoginAt)}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          Added {formatDate(user.createdAt)}
-                        </div>
-                      </td>
-
-                      <td className="whitespace-nowrap px-5 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => {
-                              setResetTarget(user);
-                              setResetPassword('');
-                            }}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                            title="Reset password"
-                          >
-                            <KeyRound className="h-3.5 w-3.5" />
-                          </button>
-
-                          <button
-                            onClick={() => toggleActive(user)}
-                            disabled={isSelf}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-600 transition hover:border-blue-200 hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:border-slate-200 disabled:hover:bg-white"
-                            title={isSelf ? 'You cannot suspend yourself' : user.active ? 'Suspend access' : 'Restore access'}
-                          >
-                            <Power className="h-3.5 w-3.5" />
-                          </button>
-
-                          <button
-                            onClick={() => setDeleteTarget(user)}
-                            disabled={isSelf}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-rose-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:border-slate-200 disabled:hover:bg-white"
-                            title={isSelf ? 'You cannot delete your own account' : 'Delete user'}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Reset password modal */}
-      {resetTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-                <KeyRound className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Reset password</h3>
-                <p className="text-xs text-slate-500">
-                  For <span className="font-mono">@{resetTarget.username}</span>
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5">
-              <label className="field-label">New password</label>
-              <input
-                type="text"
-                className="field-input font-mono"
-                value={resetPassword}
-                onChange={(e) => setResetPassword(e.target.value)}
-                placeholder="Minimum 8 characters, with a letter and a number"
-              />
-              <button
-                type="button"
-                onClick={() => setResetPassword(generatePassword())}
-                className="mt-2 text-xs font-semibold text-brand-red hover:underline"
-              >
-                Generate a strong password
-              </button>
-            </div>
-
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setResetTarget(null)}
-                disabled={isResetting}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmReset}
-                disabled={isResetting || resetPassword.length < 8}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
-              >
-                {isResetting ? 'Saving…' : 'Update Password'}
-              </button>
-            </div>
-          </div>
-        </div>
+        </Panel>
+      ) : (
+        <button type="button" onClick={() => setShowAddForm(true)} className="adm-btn adm-btn-primary">
+          <Plus className="h-4 w-4" aria-hidden />
+          New user
+        </button>
       )}
 
-      {/* Delete confirmation modal */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-50">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Delete user</h3>
-                <p className="text-xs text-slate-500">This action cannot be undone</p>
-              </div>
-            </div>
-
-            <p className="mt-4 text-sm leading-relaxed text-slate-600">
-              <strong>{deleteTarget.name || deleteTarget.username}</strong> (
-              <span className="font-mono">@{deleteTarget.username}</span>) will lose access to the
-              admin console immediately.
-            </p>
-
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={isDeleting}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                disabled={isDeleting}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-50"
-              >
-                {isDeleting ? 'Deleting…' : 'Yes, Delete User'}
-              </button>
-            </div>
-          </div>
+      {users.length === 0 ? (
+        <div className="rounded-2xl bg-white px-6 py-12 text-center">
+          <h2 className="text-base font-bold">No one else has a login yet</h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-(--adm-muted)">
+            You&rsquo;re signed in with the main administrator login. Create a user to give a colleague their own.
+          </p>
         </div>
+      ) : (
+        <ul className="divide-y divide-(--adm-line) rounded-2xl bg-white px-5">
+          {users.map((user) => {
+            const isSelf = user.username === currentUsername;
+            const displayName = user.name || user.username;
+            return (
+              <li key={user.id} className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:gap-6">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span
+                    aria-hidden
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold uppercase ${
+                      user.active ? 'bg-(--adm-ink) text-white' : 'bg-(--adm-line) text-(--adm-muted)'
+                    }`}
+                  >
+                    {displayName.slice(0, 1)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">
+                      {displayName}
+                      {isSelf && <span className="font-normal text-(--adm-muted)"> (you)</span>}
+                    </p>
+                    <p className="truncate text-xs text-(--adm-muted)">
+                      {user.username}
+                      {user.email && `, ${user.email}`}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs tabular-nums text-(--adm-muted) lg:w-44">
+                  {user.active ? (
+                    <span className="font-semibold text-[#0a6b34]">Active</span>
+                  ) : (
+                    <span className="font-semibold text-[#8f1216]">Suspended</span>
+                  )}
+                  <br />
+                  Last sign-in: {formatDate(user.lastLoginAt)}
+                </p>
+
+                <div className="flex items-center gap-1">
+                  <div className="mr-auto w-40 lg:mr-2">
+                    <select
+                      aria-label={`Role for ${displayName}`}
+                      value={user.role}
+                      disabled={isSelf}
+                      onChange={(e) => changeRole(user, e.target.value as Role)}
+                      className="adm-input disabled:opacity-60"
+                      title={isSelf ? 'You cannot change your own role' : undefined}
+                    >
+                      <option value="editor">Editor</option>
+                      <option value="admin">Administrator</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => startReset(user)}
+                    aria-label={`Reset password for ${displayName}`}
+                    title="Reset password"
+                    className="adm-icon-btn"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleActive(user)}
+                    disabled={isSelf}
+                    aria-label={`${user.active ? 'Suspend' : 'Restore'} ${displayName}`}
+                    title={isSelf ? 'You cannot suspend yourself' : user.active ? 'Suspend' : 'Restore access'}
+                    className="adm-icon-btn"
+                  >
+                    <Power className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(user)}
+                    disabled={isSelf}
+                    aria-label={`Delete ${displayName}`}
+                    title={isSelf ? 'You cannot delete your own account' : 'Delete'}
+                    className="adm-icon-btn adm-icon-btn-danger"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {resetTarget && (
+        <Dialog
+          title={`Reset password for ${resetTarget.name || resetTarget.username}`}
+          busy={isResetting}
+          onClose={() => setResetTarget(null)}
+        >
+          <div className="mt-4 space-y-4">
+            <Notice tone="error" messages={resetErrors} />
+            <Field
+              id="reset-password"
+              label="New password"
+              hint="At least 8 characters, with a letter and a number"
+            >
+              <input
+                id="reset-password"
+                type="text"
+                className="adm-input"
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                autoComplete="off"
+              />
+            </Field>
+            <button
+              type="button"
+              onClick={() => setResetPassword(generatePassword())}
+              className="cursor-pointer rounded text-sm font-semibold underline underline-offset-2"
+            >
+              Generate a strong password
+            </button>
+          </div>
+          <div className="mt-6 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setResetTarget(null)}
+              disabled={isResetting}
+              className="adm-btn adm-btn-quiet"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmReset}
+              disabled={isResetting || resetPassword.length < 8}
+              className="adm-btn adm-btn-primary"
+            >
+              {isResetting ? 'Saving…' : 'Reset password'}
+            </button>
+          </div>
+        </Dialog>
+      )}
+
+      {deleteTarget && (
+        <Dialog title="Delete this user?" busy={isDeleting} onClose={() => setDeleteTarget(null)}>
+          <p className="mt-3 text-sm leading-relaxed text-(--adm-muted)">
+            <strong className="text-(--adm-text)">{deleteTarget.name || deleteTarget.username}</strong> will lose
+            access straight away. You can&rsquo;t undo this. To block them for a while instead, suspend them.
+          </p>
+          <div className="mt-6 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              disabled={isDeleting}
+              className="adm-btn adm-btn-quiet"
+            >
+              Keep user
+            </button>
+            <button type="button" onClick={confirmDelete} disabled={isDeleting} className="adm-btn adm-btn-primary">
+              {isDeleting ? 'Deleting…' : 'Delete user'}
+            </button>
+          </div>
+        </Dialog>
       )}
     </div>
   );
