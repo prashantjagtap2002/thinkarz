@@ -1,8 +1,35 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+// Inter is served from app/fonts instead of next/font/google, so neither dev nor
+// the Netlify build depends on reaching Google Fonts.
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
+  weight: '100 900',
+  style: 'normal',
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+// Extended glyphs, including the rupee sign. unicode-range means browsers only
+// download it on pages that use one of these characters.
+const interExt = localFont({
+  src: './fonts/inter-latin-ext.woff2',
+  weight: '100 900',
+  style: 'normal',
+  variable: '--font-inter-ext',
+  display: 'swap',
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [
+    {
+      prop: 'unicode-range',
+      value:
+        'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF',
+    },
+  ],
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://thinkarz.com'),
@@ -69,7 +96,7 @@ export const viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} font-sans`} suppressHydrationWarning>
+      <body className={`${inter.variable} ${interExt.variable} font-sans`} suppressHydrationWarning>
         {children}
       </body>
     </html>
