@@ -6,7 +6,7 @@
   --color-brand-navy: #0F1B2E;
   --color-brand-blue: #2952CC;
   --color-brand-blueLight: #EEF2FF;
-  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-inter-ext), var(--font-inter), system-ui, sans-serif;
   --max-width-container: 1280px;
 }
 
